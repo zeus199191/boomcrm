@@ -108,6 +108,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && pathname.startsWith('/brand-logo/') && require('./lib/brands').serve(req, res, pathname)) return;
     if (req.method === 'GET' && pathname.startsWith('/works-media/') && require('./lib/pubs').serve(req, res, pathname)) return;
+    if (require('./lib/harmonix-download').serve(req, res, pathname)) return;
     // страницы сайта: каждый раздел — отдельная страница
     const SITE_PAGES = { '/uslugi': 'services', '/avtozvuk': 'sound', '/bs-harmonix': 'harmonix', '/signalizacii': 'alarms', '/raboty': 'works', '/otzyvy': 'reviews', '/kontakty': 'contacts' };
     const sp = SITE_PAGES[pathname.replace(/\/+$/, '')];
