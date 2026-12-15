@@ -130,13 +130,14 @@ async function markMasters(root, from, to) {
 const canWork = () => myRole() === 'master' || myRole() === 'senior';
 
 // ================= Модальные окна =================
-function modal(title, body, { submit = 'Сохранить', wide = false, onSubmit, footer, onOpen } = {}) {
+function modal(title, body, { submit = 'Сохранить', wide = false, onSubmit, footer, onOpen, onClose } = {}) {
   const ov = document.createElement('div');
   ov.className = 'overlay';
   ov.innerHTML = `<form class="modal ${wide ? 'wide' : ''}" autocomplete="off"><div class="mh"><h2>${esc(title)}</h2><button type="button" class="ghost" data-x>✕</button></div>
     <div class="mb">${body}</div>
     <div class="mf">${footer ?? `<button type="button" data-x>Отмена</button>${onSubmit ? `<button class="primary" type="submit">${esc(submit)}</button>` : ''}`}</div></form>`;
-  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; ov.remove(); document.removeEventListener('keydown', onKey); onClose?.(); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
   ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
@@ -158,9 +159,12 @@ function modal(title, body, { submit = 'Сохранить', wide = false, onSub
 }
 function confirmBox(text, okText = 'Да') {
   return new Promise((res) => {
-    const m = modal('Подтверждение', `<p>${esc(text)}</p>`, { footer: `<button type="button" data-x>Отмена</button><button type="button" class="primary" data-ok>${esc(okText)}</button>` });
-    $('[data-ok]', m.el).onclick = () => { m.close(); res(true); };
-    $$('[data-x]', m.el).forEach((b) => b.addEventListener('click', () => res(false)));
+    let accepted = false;
+    const m = modal('Подтверждение', `<p>${esc(text)}</p>`, {
+      footer: `<button type="button" data-x>Отмена</button><button type="button" class="primary" data-ok>${esc(okText)}</button>`,
+      onClose: () => res(accepted),
+    });
+    $('[data-ok]', m.el).onclick = () => { accepted = true; m.close(); };
   });
 }
 
@@ -2947,6 +2951,97 @@ async function loadUpdateCard(page) {
   if (running) setTimeout(() => pollUpdate(page), 4000);
 }
 function pollUpdate(page) { if (location.hash.startsWith('#/settings')) loadUpdateCard(page).catch(() => setTimeout(() => pollUpdate(page), 4000)); }
+const HARMONIX_INSTALLER_API = '/api/admin/harmonix-installer';
+const installerSize = (bytes) => (bytes / (1024 * 1024)).toFixed(1).replace('.', ',') + ' МБ';
+function uploadHarmonixInstaller(file, sha256, onProgress) {
+  return new Promise((resolve, reject) => {
+    const req = new XMLHttpRequest();
+    req.open('PUT', HARMONIX_INSTALLER_API);
+    req.responseType = 'json';
+    req.timeout = 6 * 60 * 1000;
+    req.setRequestHeader('Content-Type', 'application/octet-stream');
+    req.setRequestHeader('X-Installer-SHA256', sha256);
+    req.upload.onprogress = (ev) => { if (ev.lengthComputable) onProgress(Math.round(ev.loaded / ev.total * 100)); };
+    req.onload = () => {
+      if (req.status === 200 && req.response?.available) return resolve(req.response);
+      const message = req.status === 413 ? 'Файл превышает лимит загрузки на сервере'
+        : req.status === 401 ? 'Сессия истекла, войдите в CRM заново'
+        : req.status === 403 ? 'Нет прав на публикацию установщика'
+        : 'Сервер не подтвердил замену (HTTP ' + req.status + ')';
+      reject(new Error(req.response?.error || message));
+    };
+    req.onerror = req.ontimeout = req.onabort = () => reject(new Error('Связь прервалась. Проверьте текущий файл в карточке перед повторной загрузкой.'));
+    req.send(file);
+  });
+}
+
+async function loadHarmonixInstallerCard(page) {
+  const box = $('#harmonixInstallerCard', page);
+  if (!box || role() !== 'admin') return;
+  let info;
+  try { info = await GET(HARMONIX_INSTALLER_API); }
+  catch (err) {
+    box.innerHTML = '<h2>Установщик BS HarmoniX</h2><p class="small muted">' + esc(err.message) + '</p><button type="button" class="sm ghost" id="harmRetry">Обновить</button>';
+    $('#harmRetry', box).onclick = () => loadHarmonixInstallerCard(page);
+    return;
+  }
+  const link = /^\/downloads\/[a-zA-Z0-9._-]+\.exe$/.test(info.downloadUrl || '') ? info.downloadUrl : null;
+  const stamp = info.updatedAt ? new Date(info.updatedAt).toLocaleString('ru-RU') : '';
+  const published = info.available ? 'На сайте: ' + installerSize(info.size) + (stamp ? ' · ' + stamp : '') : 'Установщик пока не опубликован';
+  box.innerHTML = `<h2>Установщик BS HarmoniX</h2>
+    <p class="small muted">${esc(published)}${info.available && link ? ` · <a href="${esc(link)}?v=${encodeURIComponent(info.updatedAt || '')}">Скачать с сайта</a>` : ''}</p>
+    <p class="small muted">Выберите установщик Windows (.exe, до ${installerSize(info.maxBytes)}). Ссылка на сайте останется прежней. Предыдущий файл сохранится для отката.</p>
+    <div class="field"><label for="harmInstallerFile">Новый установщик</label><input id="harmInstallerFile" type="file" accept=".exe,application/x-msdownload,application/vnd.microsoft.portable-executable"></div>
+    <div class="inline"><button type="button" class="primary" id="harmPublish" disabled>Заменить на сайте</button>
+    <button type="button" class="ghost" id="harmRollback" ${info.canRollback ? '' : 'disabled'}>Вернуть предыдущий</button></div>
+    <p class="small muted" id="harmStatus" role="status" aria-live="polite"></p>`;
+  const input = $('#harmInstallerFile', box);
+  const publish = $('#harmPublish', box);
+  const rollback = $('#harmRollback', box);
+  const status = $('#harmStatus', box);
+  let busy = false;
+  const problem = (file) => !file ? '' : !/\.exe$/i.test(file.name)
+    ? 'Выберите файл .exe' : (file.size < 1 || file.size > info.maxBytes ? 'Недопустимый размер файла' : '');
+  const buttons = () => {
+    input.disabled = busy;
+    publish.disabled = busy || !input.files[0] || !!problem(input.files[0]);
+    rollback.disabled = busy || !info.canRollback;
+  };
+  input.onchange = () => { status.textContent = problem(input.files[0]); buttons(); };
+  publish.onclick = async () => {
+    const file = input.files[0];
+    if (busy || !file || problem(file)) return;
+    if (!window.crypto?.subtle) { status.textContent = 'Для загрузки откройте CRM через HTTPS.'; return; }
+    busy = true;
+    buttons();
+    try {
+      if (!await confirmBox('Опубликовать ' + file.name + ' (' + installerSize(file.size) + ') вместо текущего установщика на сайте?', 'Заменить на сайте')) return;
+      status.textContent = 'Проверяю файл…';
+      const digest = new Uint8Array(await window.crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+      const sha256 = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
+      await uploadHarmonixInstaller(file, sha256, (n) => { status.textContent = n < 100 ? 'Загрузка: ' + n + '%' : 'Файл загружен, сервер проверяет публикацию…'; });
+      toast('Установщик обновлён на сайте');
+      await loadHarmonixInstallerCard(page);
+    } catch (err) { status.textContent = err.message; }
+    finally { busy = false; buttons(); }
+  };
+  rollback.onclick = async () => {
+    if (busy || !info.canRollback) return;
+    busy = true;
+    buttons();
+    try {
+      if (!await confirmBox('Вернуть предыдущий установщик на сайт?', 'Вернуть предыдущий')) return;
+      status.textContent = 'Восстанавливаю предыдущий файл…';
+      const res = await fetch(HARMONIX_INSTALLER_API + '/rollback', { method: 'POST', credentials: 'same-origin', headers: { 'X-Installer-Action': 'rollback' } });
+      const result = await res.json().catch(() => null);
+      if (!res.ok || !result?.available) throw new Error(result?.error || 'Сервер не подтвердил откат');
+      toast('Предыдущий установщик восстановлен');
+      await loadHarmonixInstallerCard(page);
+    } catch (err) { status.textContent = err.message; }
+    finally { busy = false; buttons(); }
+  };
+}
+
 route(/^\/settings$/, async (page, query = {}) => {
   const s = await GET('/api/settings');
   const origin = location.origin;
@@ -3028,6 +3123,7 @@ document.getElementById('boomForm').onsubmit = async (e) =&gt; {
   </div><div style="margin-top:14px"><button class="primary">Сохранить настройки</button></div></form>
   <div class="grid g2" style="margin-top:14px">
     <div class="card" id="updCard"><h2>Обновление и домен</h2><div class="muted">Загрузка…</div></div>
+    ${role() === 'admin' ? '<div class="card" id="harmonixInstallerCard"><h2>Установщик BS HarmoniX</h2><div class="muted">Загрузка…</div></div>' : ''}
     <div class="card" id="diagCard"><div class="inline" style="margin-bottom:8px"><h2 style="margin:0;flex:1">Диагностика</h2><button type="button" class="sm" id="diagR">Обновить</button><button type="button" class="sm ghost" id="diagC">Очистить</button></div>
       <div class="small muted" style="margin-bottom:8px">Если CRM перестаёт отвечать дольше 20 секунд, она сама перезапускается и записывает сюда, кто и что делал. Сюда же попадают запуски CRM (и сколько она не работала), обрывы связи у сотрудников (браузер сообщает, когда связь вернулась — видно, сеть это или сервер), долгие запросы и ошибки. Новые записи сверху.</div>
       <pre id="diagS" class="small" style="white-space:pre-wrap;margin:0 0 10px;color:var(--muted)"></pre>
@@ -3054,6 +3150,7 @@ document.getElementById('boomForm').onsubmit = async (e) =&gt; {
     e.target.value = '';
   };
   loadUpdateCard(page);
+  loadHarmonixInstallerCard(page);
   gsCard(page);
   const diagLoad = async () => {
     try {

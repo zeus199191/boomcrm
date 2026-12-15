@@ -11,6 +11,8 @@ const auth = require('./lib/auth');
 const { router, loadOrder, contractorLedger, statement, botHandlers } = require('./lib/api');
 const print = require('./lib/print');
 const tg = require('./lib/telegram');
+const harmonixDownload = require('./lib/harmonix-download');
+const handleInstaller = require('./lib/harmonix-installer').createInstallerAdmin({ file: harmonixDownload.FILE, downloadUrl: harmonixDownload.URL });
 
 const PORT = +process.env.PORT || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -78,6 +80,9 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, print.sverka(c, before, contractorLedger(c.id, from, to), from, to), { 'Content-Type': 'text/html; charset=utf-8' });
     }
 
+    // Installer uploads are raw streams and must bypass the generic JSON-body reader.
+    if (pathname.startsWith('/api/admin/harmonix-installer') && await handleInstaller(req, res, pathname, user)) return;
+
     if (pathname.startsWith('/api/')) {
       const m = router.match(req.method, pathname);
       if (!m) throw new HttpError(404, 'Не найдено');
@@ -108,7 +113,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && pathname.startsWith('/brand-logo/') && require('./lib/brands').serve(req, res, pathname)) return;
     if (req.method === 'GET' && pathname.startsWith('/works-media/') && require('./lib/pubs').serve(req, res, pathname)) return;
-    if (require('./lib/harmonix-download').serve(req, res, pathname)) return;
+    if (harmonixDownload.serve(req, res, pathname)) return;
     // страницы сайта: каждый раздел — отдельная страница
     const SITE_PAGES = { '/uslugi': 'services', '/avtozvuk': 'sound', '/bs-harmonix': 'harmonix', '/signalizacii': 'alarms', '/raboty': 'works', '/otzyvy': 'reviews', '/kontakty': 'contacts' };
     const sp = SITE_PAGES[pathname.replace(/\/+$/, '')];

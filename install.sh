@@ -148,6 +148,20 @@ PROXY="
     server_tokens off;
     gzip on;
     gzip_types text/css application/javascript application/json;
+    # Лимит только для одного пути публикации установщика; обычные API остаются на 60 МБ.
+    location = /api/admin/harmonix-installer {
+        client_max_body_size 160m;
+        client_body_timeout 120s;
+        proxy_pass http://127.0.0.1:$PORT;
+        proxy_http_version 1.1;
+        proxy_request_buffering off;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_send_timeout 300s;
+        proxy_read_timeout 300s;
+    }
     location / {
         proxy_pass http://127.0.0.1:$PORT;
         proxy_http_version 1.1;
