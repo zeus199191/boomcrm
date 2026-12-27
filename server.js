@@ -12,7 +12,7 @@ const { router, loadOrder, contractorLedger, statement, botHandlers } = require(
 const print = require('./lib/print');
 const tg = require('./lib/telegram');
 const harmonixDownload = require('./lib/harmonix-download');
-const handleInstaller = require('./lib/harmonix-installer').createInstallerAdmin({ file: harmonixDownload.previous.file, downloadUrl: harmonixDownload.previous.url, release: harmonixDownload.release51, current: harmonixDownload.current });
+const handleInstaller = require('./lib/harmonix-installer').createInstallerAdmin({ file: harmonixDownload.previous.file, downloadUrl: harmonixDownload.previous.url, release: harmonixDownload.approved, current: harmonixDownload.current });
 
 const PORT = +process.env.PORT || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
