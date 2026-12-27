@@ -247,13 +247,26 @@ const NAV = [
   ['/settings', 'Настройки', 'settings', 'admin'],
 ];
 
+// Navigation stays filtered by the existing role and permission rules.
+const bsGroups = [
+  ['Рабочая смена', ['/', '/calendar', '/orders', '/leads', '/messages', '/reminders']],
+  ['Справочники', ['/clients', '/stock', '/services', '/contractors', '/warranty']],
+  ['Управление', ['/finance', '/salary', '/marketing', '/smm', '/users', '/settings']]
+];
+const bsBrand = '<img class="bs-wordmark" src="/img/carbon/logo-BOOMSYSTEM.webp" alt="BoomSystem" width="160" height="62">';
+function bsNav(allowed) {
+  return bsGroups.map(([group, paths]) => {
+    const rows = paths.map(p => allowed.find(n => n[0] === p)).filter(Boolean);
+    return rows.length ? `<div class="bs-nav-group"><div class="bs-nav-label">${group}</div>${rows.map(([p,t,ic]) => `<a href="#${p}" data-p="${p}" title="${t}" aria-label="${t}">${ICONS[ic]}<span>${t}</span>${p === '/leads' ? '<span class="badge red hidden" id="leadsBadge"></span>' : p === '/messages' ? '<span class="badge red hidden" id="msgBadge"></span>' : p === '/warranty' ? '<span class="badge red hidden" id="wBadge" title="Гарантия: 30+ дней"></span>' : ''}</a>`).join('')}</div>` : '';
+  }).join('');
+}
 function renderShell() {
   const u = S.me.user;
   const allowed = NAV.filter((n) => n[3] === 'all' || (n[3] === 'office' && isOffice() && (n[0] !== '/stock' || S.me.stock_on)) || (n[3] === 'admin' && isAdmin()) || (n[3] === 'rem' && S.me.perms?.reminders) || (n[3] === 'mk' && S.me.perms?.marketing) || (n[3] === 'smm' && S.me.perms?.smm && !S.me.perms?.marketing));
-  $('#root').innerHTML = `${S.me.test_copy ? '<div style="background:#b45309;color:#fff;text-align:center;font-size:13px;padding:5px 10px;position:sticky;top:0;z-index:50">ПРОБНАЯ КОПИЯ CRM на новом хостинге — изменения здесь не попадут в рабочую CRM. Боты, касса, банк и SMS отключены.</div>' : ''}<div class="mobilebar"><button class="ghost" id="burger">${ICONS.menu}</button><b>${esc(S.me.company)}</b></div>
+  $('#root').innerHTML = `${S.me.test_copy ? '<div style="background:#b45309;color:#fff;text-align:center;font-size:13px;padding:5px 10px;position:sticky;top:0;z-index:50">ПРОБНАЯ КОПИЯ CRM на новом хостинге — изменения здесь не попадут в рабочую CRM. Боты, касса, банк и SMS отключены.</div>' : ''}<div class="mobilebar"><button class="ghost" id="burger" aria-label="Открыть меню">${ICONS.menu}</button><b>${esc(S.me.company)}</b></div>
   <div class="app"><aside class="side" id="side">
-    <div class="logo"><img class="mark" src="/emblem.svg" alt=""><div><b>${esc(S.me.company)}</b><span>CRM автозвук и тюнинг</span></div></div>
-    <nav class="nav">${allowed.map(([p, t, ic]) => `<a href="#${p}" data-p="${p}" title="${t}">${ICONS[ic]}<span>${t}</span>${p === '/leads' ? '<span class="badge red hidden" id="leadsBadge"></span>' : p === '/messages' ? '<span class="badge red hidden" id="msgBadge"></span>' : p === '/warranty' ? '<span class="badge red hidden" id="wBadge" title="Гарантия: 30+ дней"></span>' : ''}</a>`).join('')}</nav>
+    <a class="bs-side-brand" href="#/" aria-label="На главную BoomSystem">${bsBrand}<small>РАБОЧЕЕ ПРОСТРАНСТВО</small></a>
+    <nav class="nav" aria-label="Разделы CRM">${bsNav(allowed)}</nav>
     <div class="foot"><div class="who">${esc(u.name)}</div><div class="role">${ROLES[myRole()]}</div>
       <div class="inline"><button class="sm" id="myPass">Пароль</button><button class="sm themebtn" id="themeBtn" title="Светлая / тёмная тема">${curTheme() === 'light' ? '🌙' : '☀️'}</button><button class="sm" id="logout">Выйти</button></div>
       ${S.me.max_on ? `<button class="sm" id="myMax" style="margin-top:6px;width:100%;justify-content:center">${S.me.my_max ? '✓ MAX подключён' : '📲 Подключить мой MAX'}</button>` : ''}</div>
@@ -274,7 +287,7 @@ function setActiveNav(path) {
   let title = '';
   $$('.nav a, .tabbar a[data-p]').forEach((a) => {
     const p = a.dataset.p; const on = p === '/' ? path === '/' : path.startsWith(p) || (p === '/services' && path === '/packages');
-    a.classList.toggle('active', on); if (on && !title) title = a.title || a.textContent.trim();
+    a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); if (on && !title) title = a.title || a.textContent.trim();
   });
   const mb = $('.mobilebar b'); if (mb) mb.textContent = title && path !== '/' ? title : S.me.company;
   const more = $('#tabMore'); if (more) more.classList.toggle('active', !$$('.tabbar a[data-p]').some((a) => a.classList.contains('active')));
@@ -312,10 +325,10 @@ function changeMyPassword() {
 }
 
 function renderLogin() {
-  $('#root').innerHTML = `<div class="login"><form class="box card" id="lf">
-    <div class="logo"><img class="mark" src="/emblem.svg" alt=""><div><b>Бумсистем</b><span>CRM автозвук и тюнинг</span></div></div>
-    <div class="field"><label>Логин</label><input name="login" autocomplete="username" required></div>
-    <div class="field"><label>Пароль</label><input name="password" type="password" autocomplete="current-password" required></div>
+  $('#root').innerHTML = `<div class="login bs-login"><section class="bs-login-art" aria-label="BoomSystem"><div>${bsBrand}</div><div><span class="bs-overline">АВТОЗВУК / БЕЗОПАСНОСТЬ / ДЕТЕЙЛИНГ</span><h2>Рабочее<br>пространство.</h2></div></section><form class="box card" id="lf">
+    <div class="bs-overline">BOOMSYSTEM / CRM</div><h1>Вход в студию</h1><p class="muted">Введите данные сотрудника.</p>
+    <div class="field"><label for="bs-login">Логин</label><input id="bs-login" name="login" autocomplete="username" required></div>
+    <div class="field"><label for="bs-password">Пароль</label><input id="bs-password" name="password" type="password" autocomplete="current-password" required></div>
     <button class="primary" style="width:100%;justify-content:center;padding:10px">Войти</button>
     <div class="small" style="text-align:center;margin-top:12px"><a href="/">← На сайт</a></div></form></div>`;
   $('#lf').onsubmit = async (e) => {
@@ -522,17 +535,18 @@ route(/^\/$/, async (page) => {
   const d = await GET('/api/dashboard');
   const d0 = nowTz();
   const stCounts = Object.fromEntries(d.by_status.map((x) => [x.status, x.n]));
-  page.innerHTML = installHint() + `<div class="topbar"><div><h1>${d0.getHours() < 12 ? 'Доброе утро' : d0.getHours() < 18 ? 'Добрый день' : 'Добрый вечер'}, ${esc(S.me.user.name.split(' ')[0])}</h1>
-    <div class="muted">${DOW[d0.getDay()]}, ${d0.getDate()} ${MONTHS[d0.getMonth()]}</div></div><div class="sp"></div>
-    ${isOffice() ? '<button id="voiceOrder" title="Записать клиента голосом">🎤 Голосом</button><button class="primary" id="newOrder">+ Новый заказ</button>' : ''}</div>
-  ${d.money ? `<div class="grid g4" style="margin-bottom:14px">
+  page.innerHTML = installHint() + `<header class="bs-hero"><div class="bs-overline"><i></i> BOOMSYSTEM &nbsp;/&nbsp; ОПЕРАЦИИ</div><h1>Пульт студии</h1>
+    <div class="bs-hero-line"><span>${d0.getHours() < 12 ? 'Доброе утро' : d0.getHours() < 18 ? 'Добрый день' : 'Добрый вечер'}, ${esc(S.me.user.name.split(' ')[0])}</span><b> / </b>${DOW[d0.getDay()]}, ${d0.getDate()} ${MONTHS[d0.getMonth()]}</div></header>
+    <div class="topbar bs-section"><h2>Смена сегодня</h2><div class="sp"></div>
+    ${isOffice() ? '<button id="voiceOrder" title="Записать клиента голосом">Голосовая запись</button><button class="primary" id="newOrder">+ Новый заказ</button>' : ''}</div>
+  <div class="grid g4 bs-flow" style="margin-bottom:14px">
+    ${['scheduled', 'in_work', 'waiting', 'done'].map((s) => `<a class="kpi bs-flow-${s}" href="#/orders?status=${s}" style="color:inherit;text-decoration:none"><div class="l">${S.me.statuses[s]}</div><div class="v">${stCounts[s] || 0}</div></a>`).join('')}
+  </div>
+  ${d.money ? `<div class="grid g4 bs-money" style="margin-bottom:14px">
     <div class="kpi"><div class="l">Касса сегодня</div><div class="v acc">${rub(d.money.today_in)}</div></div>
     <div class="kpi"><div class="l">Поступления за месяц</div><div class="v">${rub(d.money.month_in)}</div></div>
     <div class="kpi"><div class="l">Расходы за месяц</div><div class="v">${rub(d.money.month_out)}</div></div>
     <div class="kpi"><div class="l">Выдано авто за месяц</div><div class="v">${d.money.orders_month}</div></div></div>` : ''}
-  <div class="grid g4" style="margin-bottom:14px">
-    ${['scheduled', 'in_work', 'waiting', 'done'].map((s) => `<a class="kpi" href="#/orders?status=${s}" style="color:inherit;text-decoration:none"><div class="l">${S.me.statuses[s]}</div><div class="v">${stCounts[s] || 0}</div></a>`).join('')}
-  </div>
   <div class="grid g-main"><div>
     <div class="card"><h2>На постах сегодня</h2>${d.today.length ? `<div class="list">${d.today.map((o) => `
       <div class="li click" data-o="${o.id}"><div class="time">${o.scheduled_at.slice(0, 10) === today() ? o.scheduled_at.slice(11, 16) : '<span class="small">с ' + dmy(o.scheduled_at).slice(0, 5) + '</span>'}</div><div class="grow"><div class="t">${esc(o.client)} <span class="muted small">${esc(o.phone || '')}</span></div>
@@ -540,7 +554,7 @@ route(/^\/$/, async (page) => {
     <div class="card"><h2>В работе</h2>${d.in_work.length ? `<div class="list">${d.in_work.map((o) => `
       <div class="li click" data-o="${o.id}"><div class="grow"><div class="t">${orderNo(o.id)} · ${esc(o.client)}</div><div class="s">${esc(carStr(o))}${o.master ? ' · ' + esc(o.master) : ''}</div></div>${stBadge(o.status)}</div>`).join('')}</div>` : '<div class="empty">Нет автомобилей в работе</div>'}</div>
   </div><div>
-    ${d.new_leads ? `<a class="card" href="#/leads" style="display:block;border-color:var(--accent);color:inherit;text-decoration:none;margin-bottom:14px"><h2 style="margin:0">🔥 Новых заявок: ${d.new_leads}</h2><div class="muted small">Перезвоните, пока клиент тёплый</div></a>` : ''}
+    ${d.new_leads ? `<a class="card" href="#/leads" style="display:block;border-color:var(--accent);color:inherit;text-decoration:none;margin-bottom:14px"><h2 style="margin:0">Новых заявок: ${d.new_leads}</h2><div class="muted small">Открыть входящие заявки →</div></a>` : ''}
     ${d.warranty && d.warranty.length ? `<div class="card"><div class="inline" style="margin-bottom:8px"><h2 style="margin:0;flex:1">🛡 Гарантия</h2><a class="small" href="#/warranty">все →</a></div><div class="list">${d.warranty.slice(0, 8).map((w) => `<a class="li click" href="#/warranty/${w.id}" style="color:inherit;text-decoration:none"><div class="grow"><div class="t">${esc(w.product_name)}</div><div class="s">${esc(w.client || '')}${w.supplier ? ' · ' + esc(w.supplier) : ''}</div></div>${wDays(w)}</a>`).join('')}</div></div>` : ''}
     ${d.debts ? `<div class="card"><h2>Долги клиентов</h2>${d.debts.length ? `<div class="list">${d.debts.map((x) => `<div class="li click" data-o="${x.id}"><div class="grow"><div class="t">${esc(x.client)}</div><div class="s">${orderNo(x.id)}</div></div><b class="mono">${rub(x.total - x.paid)}</b></div>`).join('')}</div>` : '<div class="empty">Долгов нет</div>'}</div>` : ''}
     ${d.low_stock ? `<div class="card"><h2>Заканчивается на складе</h2>${d.low_stock.length ? `<div class="list">${d.low_stock.map((p) => `<div class="li"><div class="grow t">${esc(p.name)}</div><span class="badge warn">${num(p.stock)} ${esc(p.unit)}</span></div>`).join('')}</div>` : '<div class="empty">Всё в наличии</div>'}</div>` : ''}
@@ -669,7 +683,7 @@ route(/^\/orders$/, async (page, query) => {
   const st = query.status || 'active';
   page.innerHTML = `<div class="topbar"><h1>Заказ-наряды</h1><div class="sp"></div>
     <input class="search" id="q" placeholder="Поиск: №, клиент, телефон, госномер" value="${esc(query.q || '')}">
-    ${isOffice() ? '<button id="voiceOrder" title="Записать клиента голосом">🎤 Голосом</button><button id="newEst">+ Расчёт</button><button class="primary" id="newOrder">+ Новый заказ</button>' : ''}</div>
+    ${isOffice() ? '<button id="voiceOrder" title="Записать клиента голосом">Голосовая запись</button><button id="newEst">+ Расчёт</button><button class="primary" id="newOrder">+ Новый заказ</button>' : ''}</div>
     <div class="chips" style="margin-bottom:12px">${[['active', 'Активные'], ...(isOffice() ? [['estimate', 'Расчёты']] : []), ...Object.entries(S.me.statuses).filter(([k]) => k !== 'estimate'), ['', 'Все']].map(([k, t]) => `<button class="chip ${k === st ? 'on' : ''}" data-st="${k}">${t}</button>`).join('')}</div>
     <div class="card" style="padding:4px 6px"><div class="tblwrap" id="list"></div></div>`;
   let cur = st;
