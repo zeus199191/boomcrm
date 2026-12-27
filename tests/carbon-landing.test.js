@@ -10,11 +10,17 @@ const { once } = require('node:events');
 const { randomUUID } = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 
-test('carbon storefront serves all divisions, images, preserved pages and accepts a local CRM lead', {timeout:30000}, async t=>{
+for(const build of [49,51]) test('build '+build+' carbon storefront serves all divisions, images, preserved pages and accepts a local CRM lead', {timeout:30000}, async t=>{
   const dir = await fs.mkdtemp(path.join(os.tmpdir(),'crm-carbon-test-'));
-  const installer='BSHarmoniX-1.21.2-49-Windows-Setup.exe';
+  const installer='BSHarmoniX-1.21.2-'+build+'-Windows-Setup.exe';
   await fs.mkdir(path.join(dir,'downloads'));
   await fs.writeFile(path.join(dir,'downloads',installer),Buffer.from('synthetic test installer; not executable'));
+  if(build===51){
+    // Sparse fixture: model the size of the approved file without storing an EXE.
+    await fs.truncate(path.join(dir,'downloads',installer),112655325);
+    await fs.mkdir(path.join(dir,'harmonix-release'));
+    await fs.writeFile(path.join(dir,'harmonix-release','approved-build-51'),'90ebc9c9b53ef8a1f06a984791ea6b947b64cf969280f4c49ea9c81d7bbb861d');
+  }
   const probe = http.createServer().listen(0,'127.0.0.1');
   await once(probe,'listening');
   const port=probe.address().port;
@@ -42,7 +48,8 @@ test('carbon storefront serves all divisions, images, preserved pages and accept
   assert.equal((pages['/signalizacii'].match(/class="carbon-card"/g)||[]).length,5);
   for(const route of ['/','/bs-harmonix'])assert.equal((pages[route].match(/H0[1-4]-BS-HarmoniX-[^"]+\.webp/g)||[]).length,4);
   assert.equal((pages['/kontakty'].match(/name="svc"/g)||[]).length,9);
-  assert.ok(pages['/bs-harmonix'].includes('BSHarmoniX-1.21.2-49-Windows-Setup.exe'));
+  assert.ok(pages['/bs-harmonix'].includes(installer));
+  assert.ok(pages['/bs-harmonix'].includes('сборка №'+build));
   const download=await call('/downloads/'+installer,{method:'HEAD'});assert.equal(download.status,200);assert.ok(download.headers.get('content-disposition').includes(installer));
   assert.equal((await call('/downloads/BSHarmoniX-1.21.2-Windows-Setup.exe',{method:'HEAD'})).status,404);
   const images=[...new Set(Object.values(pages).flatMap(s=>Array.from(s.matchAll(/src="(\/img\/carbon\/[^"]+\.webp)"/g),m=>m[1])))];
