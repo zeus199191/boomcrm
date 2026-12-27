@@ -2990,7 +2990,7 @@ async function loadHarmonixInstallerCard(page) {
   const published = info.available ? 'На сайте: ' + installerSize(info.size) + (stamp ? ' · ' + stamp : '') : 'Установщик пока не опубликован';
   box.innerHTML = `<h2>Установщик BS HarmoniX</h2>
     <p class="small muted">${esc(published)}${info.available && link ? ` · <a href="${esc(link)}?v=${encodeURIComponent(info.updatedAt || '')}">Скачать с сайта</a>` : ''}</p>
-    <p class="small muted">Выберите установщик Windows (.exe, до ${installerSize(info.maxBytes)}). Ссылка на сайте останется прежней. Предыдущий файл сохранится для отката.</p>
+    <p class="small muted">Выберите установщик Windows (.exe, до ${installerSize(info.maxBytes)}). Сервер принимает только проверенную сборку №${esc(info.allowedBuild || '51')}; номер файла и кнопка изменятся автоматически. Предыдущий файл сохранится для отката.</p>
     <div class="field"><label for="harmInstallerFile">Новый установщик</label><input id="harmInstallerFile" type="file" accept=".exe,application/x-msdownload,application/vnd.microsoft.portable-executable"></div>
     <div class="inline"><button type="button" class="primary" id="harmPublish" disabled>Заменить на сайте</button>
     <button type="button" class="ghost" id="harmRollback" ${info.canRollback ? '' : 'disabled'}>Вернуть предыдущий</button></div>

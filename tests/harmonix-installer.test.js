@@ -41,7 +41,11 @@ test('installer uploads through actual CRM login, transport and fixed public URL
   await new Promise(resolve => probe.close(resolve));
   const origin = 'http://127.0.0.1:' + port;
   const password = randomUUID();
-  const server = spawn(process.execPath, ['server.js'], { cwd: path.join(__dirname, '..'),
+  const preload = path.join(dir,'legacy-fixture.cjs');
+  await fs.writeFile(preload,`const mod=require(${JSON.stringify(path.join(__dirname,'../lib/harmonix-installer.js'))});
+    const orig=mod.createInstallerAdmin;
+    mod.createInstallerAdmin=o=>orig({...o,release:undefined,current:undefined});`);
+  const server = spawn(process.execPath, ['--require',preload,'server.js'], { cwd: path.join(__dirname, '..'),
     env: { PATH: process.env.PATH, CRM_DATA: dir, ADMIN_PASSWORD: password, PORT: String(port), HOST: '127.0.0.1' },
     stdio: ['ignore', 'pipe', 'pipe'] });
   const exited = once(server, 'exit');
@@ -165,4 +169,84 @@ test('chunked stream is bounded even when Content-Length is missing', async (t) 
   assert.equal(code, 413);
   assert.deepEqual(await fs.readdir(path.join(dir, 'harmonix-release')), []);
   assert.equal((await (await fetch(origin + API)).json()).available, false);
+});
+
+test('numbered release publishes only approved bytes via actual CRM admin, and rolls back', { timeout: 25_000 }, async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'crm-installer-test-'));
+  const probe = http.createServer().listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const port = probe.address().port;
+  await new Promise(resolve => probe.close(resolve));
+  const origin = 'http://127.0.0.1:' + port;
+  const password = randomUUID();
+  const old=installer(1), next=installer(2);
+  const oldName='BSHarmoniX-1.21.2-49-Windows-Setup.exe';
+  const nextName=oldName.replace('-49-','-51-');
+  await fs.mkdir(path.join(dir,'downloads'));
+  await fs.writeFile(path.join(dir,'downloads',oldName),old);
+  const preload=path.join(dir,'release-fixture.cjs');
+  await fs.writeFile(preload,`const r=require(${JSON.stringify(path.join(__dirname,'../lib/harmonix-download.js'))}).release51;
+   r.size=${next.length};r.sha256=${JSON.stringify(hash(next))};`);
+  const server = spawn(process.execPath, ['--require',preload,'server.js'], { cwd: path.join(__dirname, '..'),
+    env: { PATH: process.env.PATH, CRM_DATA: dir, ADMIN_PASSWORD: password, PORT: String(port), HOST: '127.0.0.1' },
+    stdio: ['ignore', 'pipe', 'pipe'] });
+  const exited = once(server, 'exit');
+  let errorLog = '';
+  server.stdout.resume();
+  server.stderr.on('data', x => { errorLog += String(x); });
+  t.after(async () => {
+    server.kill();
+    await exited;
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+  const call = (url, opts = {}) => fetch(origin + url, opts);
+  const json = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  await eventually(async () => { try { return (await call(API)).status === 401; } catch { return false; } }, 'CRM startup failed: ' + errorLog);
+  async function login(login) {
+    const res = await call('/api/login', json({ login, password }));
+    assert.equal(res.status, 200);
+    return res.headers.get('set-cookie').split(';')[0];
+  }
+  const admin = await login('admin');
+  const users = [];
+  for (const role of ['manager', 'master', 'senior']) {
+    const opts = json({ login: role, password, name: role, role });
+    opts.headers.Cookie = admin;
+    assert.equal((await call('/api/users', opts)).status, 200);
+    users.push(await login(role));
+  }
+  const api=(method='GET',body,headers={},cookie=admin)=>call(API,{method,body,headers:{Cookie:cookie,...headers}});
+  const upload=(bytes,headers={},cookie=admin)=>api('PUT',bytes,{Origin:origin,'Content-Type':'application/octet-stream','X-Installer-SHA256':hash(bytes),...headers},cookie);
+  const oldUrl='/downloads/'+oldName,newUrl='/downloads/'+nextName;
+  const assertActive=async(build,bytes)=>{
+    const info=await (await api()).json();
+    const url=build===49?oldUrl:newUrl;
+    assert.equal(info.downloadUrl,url);
+    const page=await (await call('/bs-harmonix')).text();
+    assert.ok(page.includes(url)); assert.ok(page.includes('сборка №'+build));
+    const file=await call(url);
+    assert.ok(file.headers.get('content-disposition').includes(build===49?oldName:nextName));
+    assert.deepEqual(Buffer.from(await file.arrayBuffer()),bytes);
+  };
+  await assertActive(49,old);
+  assert.equal((await call(newUrl)).status,404);
+  assert.equal((await call(API)).status,401);
+  for(const user of users)assert.equal((await upload(next,{},user)).status,403);
+  assert.equal((await upload(next,{Origin:'https://other.invalid'})).status,403);
+  assert.equal((await upload(old)).status,422);
+  assert.equal((await upload(old,{'X-Installer-SHA256':hash(next)})).status,422);
+  await assertActive(49,old);
+  assert.equal((await upload(next)).status,200);
+  await assertActive(51,next);
+  assert.equal((await call(oldUrl)).status,404);
+  assert.deepEqual(await fs.readFile(path.join(dir,'downloads',oldName)),old);
+  assert.equal((await upload(old)).status,422);
+  await assertActive(51,next);
+  assert.equal((await upload(next)).status,200);
+  await assertActive(51,next);
+  assert.equal((await call(API+'/rollback',{method:'POST',headers:{Cookie:admin,Origin:origin,'X-Installer-Action':'rollback'}})).status,200);
+  await assertActive(49,old);
+  assert.equal((await call(newUrl)).status,404);
+  assert.equal((await upload(next)).status,200);
+  await assertActive(51,next);
 });
