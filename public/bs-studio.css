@@ -8,7 +8,6 @@ h2{font-size:15px;line-height:1.48;letter-spacing:-.045em}
 .side{background:#121515;border-color:#323738;color:#edf0ed;padding:18px 14px 12px;scrollbar-width:thin}
 .bs-side-brand{display:block;color:#aab2ab;margin:0 6px 12px;padding:2px 6px 15px;border-bottom:1px solid #343935;text-decoration:none!important}
 .bs-wordmark{display:block;object-fit:contain;max-width:100%;height:auto;width:144px;mix-blend-mode:screen}
-.bs-side-brand small{display:block;font:9px/1.5 var(--display);letter-spacing:.13em;margin-top:8px;color:#b1b8b2}
 .bs-nav-label,.bs-overline{font-size:9px;letter-spacing:.13em;line-height:1.6;font-weight:600;text-transform:uppercase}
 .bs-nav-label{color:#939d96;padding:10px 9px 5px}
 .nav a{opacity:1;color:#d4dad5;border-radius:6px;padding:6px 10px;gap:12px;font-size:13px;font-weight:500;min-height:31px}
@@ -24,7 +23,7 @@ button,.btn{font-weight:500;border-radius:7px}.primary:is(button,a),html[data-th
 .bs-hero:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,9,7,.99) 12%,rgba(7,11,8,.74) 46%,rgba(4,8,5,.06) 76%);z-index:-1}
 .bs-overline{color:#c4e651;display:flex;align-items:center;gap:8px}
 .bs-overline i{background:var(--acid);width:19px;height:3px;transform:skew(-22deg)}
-.bs-hero h1{font-size:clamp(29px,3.8vw,60px);font-weight:600;letter-spacing:-.075em;line-height:1.15;margin:16px 0 12px}
+.bs-hero h1{font-size:clamp(22px,2.6vw,40px);font-weight:600;letter-spacing:-.055em;line-height:1.2;margin:16px 0 12px;max-width:76%;overflow-wrap:anywhere}
 .bs-hero-line{color:#d7ded6;font-size:13px}.bs-hero-line b{color:#86a349;padding:0 7px}
 .bs-section{margin:18px 0 11px}.bs-section h2{margin:0;font-size:18px}
 .bs-flow,.bs-money{gap:9px}
@@ -45,11 +44,11 @@ button,.btn{font-weight:500;border-radius:7px}.primary:is(button,a),html[data-th
 .tabbar{background:rgba(17,21,18,.96)}.tabbar a.active{color:var(--accent2)}
 .bs-login{min-height:100dvh;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(340px,.7fr);padding:clamp(24px,6vw,100px);gap:clamp(30px,7vw,100px);align-items:center;background:var(--bg)!important}
 .bs-login-art{align-self:stretch;min-height:450px;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(24px,4vw,70px);border:1px solid #394034;border-radius:18px;background:linear-gradient(0deg,#090b09 3%,transparent 60%),#090b09 url('/img/carbon/hero.webp') 75% center /cover}
-.bs-login-art h2{font-size:clamp(30px,3.8vw,62px);color:white;line-height:1.1;margin:18px 0 0}.bs-login-art .bs-wordmark{width:172px}
+.bs-login-art .bs-wordmark{width:172px}
 .bs-login .box{max-width:410px;width:100%;margin:auto;padding:30px}
 .bs-login .box .bs-overline{color:var(--accent2)}.bs-login .box h1{margin-top:16px}.bs-login .box p{margin:7px 0 24px}
 @media(min-width:1181px){.main{padding:24px clamp(22px,2.3vw,44px) 55px}.app{grid-template-columns:224px minmax(0,1fr)}}
-@media(min-width:861px) and (max-width:1180px){.bs-side-brand{padding:0 0 8px;margin:0}.bs-side-brand small,.bs-nav-label{display:none}.bs-nav-group+.bs-nav-group{border-top:1px solid #353d37;padding-top:6px;margin-top:5px}.side{padding-inline:7px}.nav a{padding:8px 0}}
+@media(min-width:861px) and (max-width:1180px){.bs-side-brand{padding:0 0 8px;margin:0}.bs-nav-label{display:none}.bs-nav-group+.bs-nav-group{border-top:1px solid #353d37;padding-top:6px;margin-top:5px}.side{padding-inline:7px}.nav a{padding:8px 0}}
 @media(max-width:860px){.bs-hero{padding:19px 16px}.bs-hero:before{background:linear-gradient(90deg,rgba(6,9,7,.94),rgba(7,11,8,.8) 52%,rgba(7,11,8,.25))}.bs-section h2{width:100%}.bs-flow .kpi{padding:10px 12px}.bs-flow .v{font-size:24px}.bs-money{row-gap:12px}.bs-money .kpi:nth-child(odd){border:0}.bs-money .v{font-size:17px}.bs-login{grid-template-columns:1fr;padding:20px;gap:20px;align-content:center}.bs-login-art{display:none}.bs-login .box{padding:24px}.bs-hero-line b{padding:0 3px}}
 @media(max-width:380px){.bs-flow,.bs-money{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{.bs-hero{background:white;color:black}.bs-hero:before{display:none}.bs-hero-line,.bs-overline{color:black}.main{padding:0}}

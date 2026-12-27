@@ -265,7 +265,7 @@ function renderShell() {
   const allowed = NAV.filter((n) => n[3] === 'all' || (n[3] === 'office' && isOffice() && (n[0] !== '/stock' || S.me.stock_on)) || (n[3] === 'admin' && isAdmin()) || (n[3] === 'rem' && S.me.perms?.reminders) || (n[3] === 'mk' && S.me.perms?.marketing) || (n[3] === 'smm' && S.me.perms?.smm && !S.me.perms?.marketing));
   $('#root').innerHTML = `${S.me.test_copy ? '<div style="background:#b45309;color:#fff;text-align:center;font-size:13px;padding:5px 10px;position:sticky;top:0;z-index:50">ПРОБНАЯ КОПИЯ CRM на новом хостинге — изменения здесь не попадут в рабочую CRM. Боты, касса, банк и SMS отключены.</div>' : ''}<div class="mobilebar"><button class="ghost" id="burger" aria-label="Открыть меню">${ICONS.menu}</button><b>${esc(S.me.company)}</b></div>
   <div class="app"><aside class="side" id="side">
-    <a class="bs-side-brand" href="#/" aria-label="На главную BoomSystem">${bsBrand}<small>РАБОЧЕЕ ПРОСТРАНСТВО</small></a>
+    <a class="bs-side-brand" href="#/" aria-label="На главную BoomSystem">${bsBrand}</a>
     <nav class="nav" aria-label="Разделы CRM">${bsNav(allowed)}</nav>
     <div class="foot"><div class="who">${esc(u.name)}</div><div class="role">${ROLES[myRole()]}</div>
       <div class="inline"><button class="sm" id="myPass">Пароль</button><button class="sm themebtn" id="themeBtn" title="Светлая / тёмная тема">${curTheme() === 'light' ? '🌙' : '☀️'}</button><button class="sm" id="logout">Выйти</button></div>
@@ -325,7 +325,7 @@ function changeMyPassword() {
 }
 
 function renderLogin() {
-  $('#root').innerHTML = `<div class="login bs-login"><section class="bs-login-art" aria-label="BoomSystem"><div>${bsBrand}</div><div><span class="bs-overline">АВТОЗВУК / БЕЗОПАСНОСТЬ / ДЕТЕЙЛИНГ</span><h2>Рабочее<br>пространство.</h2></div></section><form class="box card" id="lf">
+  $('#root').innerHTML = `<div class="login bs-login"><section class="bs-login-art" aria-label="BoomSystem"><div>${bsBrand}</div><div><span class="bs-overline">АВТОЗВУК / БЕЗОПАСНОСТЬ / ДЕТЕЙЛИНГ</span></div></section><form class="box card" id="lf">
     <div class="bs-overline">BOOMSYSTEM / CRM</div><h1>Вход в студию</h1><p class="muted">Введите данные сотрудника.</p>
     <div class="field"><label for="bs-login">Логин</label><input id="bs-login" name="login" autocomplete="username" required></div>
     <div class="field"><label for="bs-password">Пароль</label><input id="bs-password" name="password" type="password" autocomplete="current-password" required></div>
@@ -535,8 +535,8 @@ route(/^\/$/, async (page) => {
   const d = await GET('/api/dashboard');
   const d0 = nowTz();
   const stCounts = Object.fromEntries(d.by_status.map((x) => [x.status, x.n]));
-  page.innerHTML = installHint() + `<header class="bs-hero"><div class="bs-overline"><i></i> BOOMSYSTEM &nbsp;/&nbsp; ОПЕРАЦИИ</div><h1>Пульт студии</h1>
-    <div class="bs-hero-line"><span>${d0.getHours() < 12 ? 'Доброе утро' : d0.getHours() < 18 ? 'Добрый день' : 'Добрый вечер'}, ${esc(S.me.user.name.split(' ')[0])}</span><b> / </b>${DOW[d0.getDay()]}, ${d0.getDate()} ${MONTHS[d0.getMonth()]}</div></header>
+  page.innerHTML = installHint() + `<header class="bs-hero"><div class="bs-overline"><i></i> BOOMSYSTEM &nbsp;/&nbsp; ОПЕРАЦИИ</div><h1>${d0.getHours() < 12 ? 'Доброе утро' : d0.getHours() < 18 ? 'Добрый день' : 'Добрый вечер'}, ${esc(S.me.user.name.split(' ')[0])}</h1>
+    <div class="bs-hero-line">${DOW[d0.getDay()]}, ${d0.getDate()} ${MONTHS[d0.getMonth()]}</div></header>
     <div class="topbar bs-section"><h2>Смена сегодня</h2><div class="sp"></div>
     ${isOffice() ? '<button id="voiceOrder" title="Записать клиента голосом">Голосовая запись</button><button class="primary" id="newOrder">+ Новый заказ</button>' : ''}</div>
   <div class="grid g4 bs-flow" style="margin-bottom:14px">
