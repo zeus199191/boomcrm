@@ -182,14 +182,14 @@ test('numbered release publishes only approved bytes via actual CRM admin, and r
   const old=installer(1), next=installer(2);
   const legacy=installer(0);
   const oldName='BSHarmoniX-1.21.2-52-Windows-Setup.exe';
-  const nextName=oldName.replace('-52-','-56-');
+  const nextName=oldName.replace('-52-','-58-');
   await fs.mkdir(path.join(dir,'downloads'));
   await fs.writeFile(path.join(dir,'downloads',oldName),old);
   await fs.writeFile(path.join(dir,'downloads',oldName.replace('-52-','-49-')),legacy);
   await fs.mkdir(path.join(dir,'harmonix-release'),{mode:0o700});
   await fs.writeFile(path.join(dir,'harmonix-release','approved-build-52'),hash(old));
   const preload=path.join(dir,'release-fixture.cjs');
-  await fs.writeFile(preload,`const {release52:r,release56:n}=require(${JSON.stringify(path.join(__dirname,'../lib/harmonix-download.js'))});
+  await fs.writeFile(preload,`const {release52:r,release58:n}=require(${JSON.stringify(path.join(__dirname,'../lib/harmonix-download.js'))});
    r.size=${old.length};r.sha256=${JSON.stringify(hash(old))};
    n.size=${next.length};n.sha256=${JSON.stringify(hash(next))};`);
   const server = spawn(process.execPath, ['--require',preload,'server.js'], { cwd: path.join(__dirname, '..'),
@@ -227,8 +227,8 @@ test('numbered release publishes only approved bytes via actual CRM admin, and r
     const info=await (await api()).json();
     const url=build===52?oldUrl:newUrl;
     assert.equal(info.downloadUrl,url);
-    assert.equal(info.allowedBuild,56);
-    assert.equal(info.canRollback,build===56);
+    assert.equal(info.allowedBuild,58);
+    assert.equal(info.canRollback,build===58);
     const page=await (await call('/bs-harmonix')).text();
     assert.ok(page.includes(url)); assert.ok(page.includes('сборка №'+build));
     const file=await call(url);
@@ -238,7 +238,7 @@ test('numbered release publishes only approved bytes via actual CRM admin, and r
   await assertActive(52,old);
   // Even a correctly sized new file does not publish without the approval marker.
   await fs.writeFile(path.join(dir,'downloads',nextName),Buffer.alloc(next.length));
-  await fs.writeFile(path.join(dir,'harmonix-release','approved-build-56'),'incorrect-marker');
+  await fs.writeFile(path.join(dir,'harmonix-release','approved-build-58'),'incorrect-marker');
   await assertActive(52,old);
   assert.equal((await call(newUrl)).status,404);
   assert.equal((await call(API)).status,401);
@@ -248,18 +248,18 @@ test('numbered release publishes only approved bytes via actual CRM admin, and r
   assert.equal((await upload(old,{'X-Installer-SHA256':hash(next)})).status,422);
   await assertActive(52,old);
   assert.equal((await upload(next)).status,200);
-  await assertActive(56,next);
+  await assertActive(58,next);
   assert.equal((await call(oldUrl)).status,404);
   assert.deepEqual(await fs.readFile(path.join(dir,'downloads',oldName)),old);
   assert.equal((await upload(old)).status,422);
-  await assertActive(56,next);
+  await assertActive(58,next);
   assert.equal((await upload(next)).status,200);
-  await assertActive(56,next);
+  await assertActive(58,next);
   assert.equal((await call(API+'/rollback',{method:'POST',headers:{Cookie:admin,Origin:origin,'X-Installer-Action':'rollback'}})).status,200);
   await assertActive(52,old);
   assert.equal((await call(newUrl)).status,404);
   assert.equal((await upload(next)).status,200);
-  await assertActive(56,next);
+  await assertActive(58,next);
   assert.deepEqual(await fs.readFile(path.join(dir,'downloads',oldName.replace('-52-','-49-'))),legacy);
   assert.deepEqual(await fs.readFile(path.join(dir,'downloads',oldName)),old);
 });
